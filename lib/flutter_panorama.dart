@@ -1,3 +1,4 @@
+// flutter_panorama.dart
 import 'dart:async';
 import 'dart:math';
 import 'dart:ui';
@@ -148,7 +149,8 @@ class PanoramaCreator extends StatefulWidget {
   State<PanoramaCreator> createState() => _PanoramaCreatorState();
 }
 
-class _PanoramaCreatorState extends State<PanoramaCreator> with WidgetsBindingObserver {
+class _PanoramaCreatorState extends State<PanoramaCreator>
+    with WidgetsBindingObserver {
   // CameraController? controller;
   PhotoCameraState? photoState;
 
@@ -197,7 +199,9 @@ class _PanoramaCreatorState extends State<PanoramaCreator> with WidgetsBindingOb
 
         // Check if we've rotated enough since last photo
         double angleDelta = (_currentZAngle - _lastPhotoZAngle).abs();
-        if (angleDelta >= _angleDeltaThreshold && !_takingPhoto && photoState?.captureMode == CaptureMode.photo) {
+        if (angleDelta >= _angleDeltaThreshold &&
+            !_takingPhoto &&
+            photoState?.captureMode == CaptureMode.photo) {
           _takePhoto();
           _lastPhotoZAngle = _currentZAngle;
         }
@@ -242,23 +246,29 @@ class _PanoramaCreatorState extends State<PanoramaCreator> with WidgetsBindingOb
       dynamic result;
 
       final imagePaths = _capturedPhotos.map((photo) => photo.path).toList();
-      String saveFilePath = widget.saveDirectoryPath != null && widget.saveDirectoryPath!.isNotEmpty
+      print("image: $imagePaths");
+      String saveFilePath = widget.saveDirectoryPath != null &&
+              widget.saveDirectoryPath!.isNotEmpty
           ? widget.saveDirectoryPath!
           : (await getApplicationDocumentsDirectory()).path;
       saveFilePath = saveFilePath.characters.last == '/'
           ? saveFilePath.substring(0, widget.saveDirectoryPath!.length - 1)
           : saveFilePath;
 
-      final isolateResult = await compute(PanoramaIsolate.stitchInIsolate, {
-        PanoramaIsolate.kReturnType: widget.returnType == PanoramaReturnType.bytes
-            ? PanoramaIsolate.kReturnTypeBytes
-            : PanoramaIsolate.kReturnTypeFilePath,
+      final isolateResult = 
+      await compute(PanoramaIsolate.stitchInIsolate, {
+        PanoramaIsolate.kReturnType:
+            widget.returnType == PanoramaReturnType.bytes
+                ? PanoramaIsolate.kReturnTypeBytes
+                : PanoramaIsolate.kReturnTypeFilePath,
         PanoramaIsolate.kFilePath: saveFilePath,
         PanoramaIsolate.kImagePaths: imagePaths,
+        PanoramaIsolate.kScaleFactor: 0.3
       });
 
       if (!(isolateResult['success'] as bool)) {
-        widget.onError?.call('Panorama stitching failed: ${isolateResult['error']}');
+        widget.onError
+            ?.call('Panorama stitching failed: ${isolateResult['error']}');
         return;
       }
 
@@ -289,7 +299,8 @@ class _PanoramaCreatorState extends State<PanoramaCreator> with WidgetsBindingOb
     _takingPhoto = true;
     try {
       photoState!.takePhoto(
-          onPhoto: (captureRequest) => captureRequest.when(single: (captureRequest) {
+          onPhoto: (captureRequest) =>
+              captureRequest.when(single: (captureRequest) {
                 if (mounted) {
                   setState(() {
                     if (captureRequest.file != null) {
@@ -329,14 +340,17 @@ class _PanoramaCreatorState extends State<PanoramaCreator> with WidgetsBindingOb
           children: [
             CameraAwesomeBuilder.custom(
               saveConfig: SaveConfig.photo(),
-              sensorConfig: SensorConfig.single(sensor: Sensor.type(SensorType.wideAngle)),
+              sensorConfig: SensorConfig.single(
+                  sensor: Sensor.type(SensorType.wideAngle)),
               previewFit: CameraPreviewFit.cover,
               onMediaCaptureEvent: (capture) {},
               builder: (CameraState state, AnalysisPreview preview) {
                 state.when(
                   onPreparingCamera: (state) {
                     return Center(
-                        child: widget.loadingWidget ?? SpinKitThreeBounce(color: widget.loaderColor, size: 30));
+                        child: widget.loadingWidget ??
+                            SpinKitThreeBounce(
+                                color: widget.loaderColor, size: 30));
                   },
                   onPhotoMode: (state) {
                     photoState = state;
@@ -348,7 +362,8 @@ class _PanoramaCreatorState extends State<PanoramaCreator> with WidgetsBindingOb
                   children: [
                     if (_showMinimumImagesError)
                       Padding(
-                        padding: EdgeInsets.only(top: 16 + MediaQuery.viewPaddingOf(context).top),
+                        padding: EdgeInsets.only(
+                            top: 16 + MediaQuery.viewPaddingOf(context).top),
                         child: textContainer(widget.minimumImageErrorText ??
                             'Need at least ${widget.minimumImageCount} photos for a panorama'),
                       ),
@@ -363,12 +378,14 @@ class _PanoramaCreatorState extends State<PanoramaCreator> with WidgetsBindingOb
                               ? widget.loadingText ?? 'Creating panorama'
                               : _isPanoramaActive
                                   ? '${widget.angleStatusText ?? 'Angle'} ${_currentZAngle.toStringAsFixed(1)}°\n${widget.photoCountStatusText ?? 'Photos'} ${_capturedPhotos.length}'
-                                  : widget.startText ?? 'Press start to begin panorama',
+                                  : widget.startText ??
+                                      'Press start to begin panorama',
                         ),
                       ),
                     // Start/Stop button
                     Padding(
-                      padding: EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom + 16),
+                      padding: EdgeInsets.only(
+                          bottom: MediaQuery.paddingOf(context).bottom + 16),
                       child: GestureDetector(
                         onTap: () => _isProcessing
                             ? null
@@ -376,25 +393,38 @@ class _PanoramaCreatorState extends State<PanoramaCreator> with WidgetsBindingOb
                                 ? _stopPanorama(context)
                                 : _startPanorama(),
                         child: _isProcessing
-                            ? widget.loadingWidget ?? SpinKitThreeBounce(color: widget.loaderColor, size: 30)
+                            ? widget.loadingWidget ??
+                                SpinKitThreeBounce(
+                                    color: widget.loaderColor, size: 30)
                             : ClipRRect(
                                 borderRadius: BorderRadius.circular(40),
                                 child: BackdropFilter(
-                                  filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+                                  filter:
+                                      ImageFilter.blur(sigmaX: 20, sigmaY: 20),
                                   child: Container(
                                     width: 80,
                                     height: 80,
                                     decoration: ShapeDecoration(
-                                        shape: CircleBorder(), color: Colors.black.withAlpha((.1 * 255).toInt())),
+                                        shape: CircleBorder(),
+                                        color: Colors.black
+                                            .withAlpha((.1 * 255).toInt())),
                                     child: Center(
                                       child: AnimatedCrossFade(
                                         firstChild: widget.stopWidget ??
-                                            const Icon(Icons.stop_circle_rounded, size: 80, color: Colors.white),
+                                            const Icon(
+                                                Icons.stop_circle_rounded,
+                                                size: 80,
+                                                color: Colors.white),
                                         secondChild: widget.startWidget ??
-                                            const Icon(Icons.play_circle_fill_rounded, size: 80, color: Colors.white),
-                                        crossFadeState:
-                                            _isPanoramaActive ? CrossFadeState.showFirst : CrossFadeState.showSecond,
-                                        duration: const Duration(milliseconds: 200),
+                                            const Icon(
+                                                Icons.play_circle_fill_rounded,
+                                                size: 80,
+                                                color: Colors.white),
+                                        crossFadeState: _isPanoramaActive
+                                            ? CrossFadeState.showFirst
+                                            : CrossFadeState.showSecond,
+                                        duration:
+                                            const Duration(milliseconds: 200),
                                       ),
                                     ),
                                   ),
@@ -412,7 +442,7 @@ class _PanoramaCreatorState extends State<PanoramaCreator> with WidgetsBindingOb
     );
   }
 
-  Widget textContainer(String text) => ClipRSuperellipse(
+  Widget textContainer(String text) => ClipRRect(
         borderRadius: BorderRadius.circular(8),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
@@ -420,7 +450,8 @@ class _PanoramaCreatorState extends State<PanoramaCreator> with WidgetsBindingOb
             padding: const EdgeInsets.all(8),
             decoration: ShapeDecoration(
               color: Colors.black.withAlpha((.2 * 255).toInt()),
-              shape: RoundedSuperellipseBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8)),
             ),
             child: Text(
               text,
