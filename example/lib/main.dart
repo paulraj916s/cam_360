@@ -5,6 +5,10 @@ import 'package:flutter_panorama/enums/panorama_return_type.dart';
 import 'package:flutter_panorama/flutter_panorama.dart';
 import 'package:flutter_panorama/flutter_spherical_panorama.dart';
 
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
 void main() {
   runApp(const MyApp());
 }
@@ -43,6 +47,7 @@ class _PanoramaExampleState extends State<PanoramaExample> {
       returnType: PanoramaReturnType.filePath,
       displayStatus: true,
       backgroundColor: Colors.black,
+      saveDirectoryPath: "/storage/emulated/0/DCIM/PhotosEditor",
       // enableBackgroundStitching: true, // Enable background processing
       loadingText: 'Creating your spherical panorama...',
       startText: 'Tap to start 360° spherical capture',
@@ -75,6 +80,7 @@ class _PanoramaExampleState extends State<PanoramaExample> {
 }
 
 
+
 class PanoramaResultScreen extends StatelessWidget {
   final String filePath;
 
@@ -82,10 +88,28 @@ class PanoramaResultScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Spherical Panorama')),
-      body: Center(
-        child: Image.file(File(filePath)),
+    // Force landscape orientation when entering this screen
+    SystemChrome.setPreferredOrientations([
+      DeviceOrientation.landscapeRight,
+      DeviceOrientation.landscapeLeft,
+    ]);
+
+    return WillPopScope(
+      onWillPop: () async {
+        // Reset to allow all orientations when leaving this screen
+        SystemChrome.setPreferredOrientations([
+          DeviceOrientation.portraitUp,
+          DeviceOrientation.portraitDown,
+          DeviceOrientation.landscapeRight,
+          DeviceOrientation.landscapeLeft,
+        ]);
+        return true;
+      },
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Spherical Panorama')),
+        body: Center(
+          child: Image.file(File(filePath)),
+        ),
       ),
     );
   }

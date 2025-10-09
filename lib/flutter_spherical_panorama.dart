@@ -62,7 +62,10 @@ class _SphericalPanoramaCreatorState extends State<SphericalPanoramaCreator>
   // Spherical capture tracking
   List<SphericalPosition> _positions = [];
   int _currentPositionIndex = 0;
-  List<XFile> _allPhotos = []; // Store all photos in a single list
+  List<List<XFile>> _rowPhotos = List.generate(5, (_) => []);
+  List<int> _totalPerRow = [1, 9, 13, 9, 1];
+  List<String?> _rowPanoPaths = List.generate(5, (_) => null);
+  List<Future<void>?> _rowStitchFutures = List.generate(5, (_) => null);
   Map<int, int> _rowPhotoCount = {0: 0, 1: 0, 2: 0, 3: 0, 4: 0};
 
   // Rotation tracking - using relative angles from start position
@@ -88,10 +91,14 @@ class _SphericalPanoramaCreatorState extends State<SphericalPanoramaCreator>
   }
 
   SphericalPosition get _currentPosition => _positions[_currentPositionIndex];
-  int get _totalPhotos => _allPhotos.length;
+  int get _totalPhotos => _rowPhotoCount.values.fold(0, (a, b) => a + b);
 
   _startPanorama() {
-    _allPhotos.clear();
+    for (var list in _rowPhotos) {
+      list.clear();
+    }
+    _rowPanoPaths = List.generate(5, (_) => null);
+    _rowStitchFutures = List.generate(5, (_) => null);
     _rowPhotoCount = {0: 0, 1: 0, 2: 0, 3: 0, 4: 0};
     _currentPositionIndex = 0;
     _currentHorizontalAngle = 0.0;
@@ -196,9 +203,42 @@ class _SphericalPanoramaCreatorState extends State<SphericalPanoramaCreator>
     }
   }
 
+  Future<void> _stitchRow(int row) async {
+    final List<String> paths = _rowPhotos[row].map((photo) => photo.path).toList();
+    if (_totalPerRow[row] == 1) {
+      _rowPanoPaths[row] = paths[0];
+      return;
+    }
+
+    final tempDir = (await getTemporaryDirectory()).path;
+    final params = {
+      PanoramaIsolate.kReturnType: PanoramaIsolate.kReturnTypeFilePath,
+      PanoramaIsolate.kFilePath: tempDir,
+      PanoramaIsolate.kImagePaths: paths,
+      PanoramaIsolate.kScaleFactor: 0.5,
+      PanoramaIsolate.kJpegQuality: 80,
+    };
+
+    final isolateResult = await compute(PanoramaIsolate.stitchInIsolate, params);
+
+    if (!(isolateResult['success'] as bool)) {
+      throw Exception(isolateResult['error']);
+    }
+
+    _rowPanoPaths[row] = isolateResult[PanoramaIsolate.kFilePath] as String;
+  }
+
   Future<void> _stitchAllImages() async {
-    // Get all image paths
-    List<String> allImagePaths = _allPhotos.map((photo) => photo.path).toList();
+    // Wait for all row stitching to complete
+    final futures = _rowStitchFutures.where((f) => f != null).toList();
+    await Future.wait(futures.whereType<Future<void>>());
+
+    // Check all paths are set
+    if (_rowPanoPaths.any((p) => p == null)) {
+      throw Exception('Some row panoramas failed to stitch');
+    }
+
+    final List<String> rowPaths = _rowPanoPaths.cast<String>();
 
     String saveFilePath =
         widget.saveDirectoryPath != null && widget.saveDirectoryPath!.isNotEmpty
@@ -209,16 +249,17 @@ class _SphericalPanoramaCreatorState extends State<SphericalPanoramaCreator>
       saveFilePath = saveFilePath.substring(0, saveFilePath.length - 1);
     }
 
-    // Stitch all images in one operation
-    final isolateResult = await compute(PanoramaIsolate.stitchInIsolate, {
+    final params = {
       PanoramaIsolate.kReturnType: widget.returnType == PanoramaReturnType.bytes
           ? PanoramaIsolate.kReturnTypeBytes
           : PanoramaIsolate.kReturnTypeFilePath,
       PanoramaIsolate.kFilePath: saveFilePath,
-      PanoramaIsolate.kImagePaths: allImagePaths,
+      PanoramaIsolate.kImagePaths: rowPaths,
       PanoramaIsolate.kScaleFactor: 0.3,
       PanoramaIsolate.kJpegQuality: 80,
-    });
+    };
+
+    final isolateResult = await compute(PanoramaIsolate.stitchInIsolate, params);
 
     if (!(isolateResult['success'] as bool)) {
       widget.onError
@@ -251,7 +292,7 @@ class _SphericalPanoramaCreatorState extends State<SphericalPanoramaCreator>
               final row = _currentPosition.row;
 
               setState(() {
-                _allPhotos.add(file);
+                _rowPhotos[row].add(file);
                 _rowPhotoCount[row] = _rowPhotoCount[row]! + 1;
 
                 // Move to next position
@@ -261,6 +302,10 @@ class _SphericalPanoramaCreatorState extends State<SphericalPanoramaCreator>
                 } else {
                   // All photos captured
                   _stopPanorama();
+                }
+
+                if (_rowPhotoCount[row] == _totalPerRow[row]) {
+                  _rowStitchFutures[row] = _stitchRow(row);
                 }
 
                 if (_totalPhotos >= widget.minimumImageCount) {

@@ -35,7 +35,7 @@ class SphericalPosition {
         row: 1,
         index: i,
         totalInRow: 9,
-        horizontalAngle: i * 40.0,
+        horizontalAngle: i * (360 / 13),
         verticalAngle: 30,
         label: 'Upper ${i + 1}/9',
       ));
@@ -47,7 +47,7 @@ class SphericalPosition {
         row: 2,
         index: i,
         totalInRow: 13,
-        horizontalAngle: i * 27.7, // 360/13 ≈ 27.7
+        horizontalAngle: i * (360 / 13),
         verticalAngle: 0,
         label: 'Middle ${i + 1}/13',
       ));
@@ -59,7 +59,7 @@ class SphericalPosition {
         row: 3,
         index: i,
         totalInRow: 9,
-        horizontalAngle: i * 40.0,
+        horizontalAngle: i *(360 / 13),
         verticalAngle: -30,
         label: 'Lower ${i + 1}/9',
       ));

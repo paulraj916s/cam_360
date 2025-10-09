@@ -1,6 +1,8 @@
 //panorama_isolate.dart
-import 'package:opencv_dart/opencv.dart';
-import 'package:opencv_dart/opencv.dart' as Interpolation;
+import 'dart:typed_data';
+
+import 'package:opencv_dart/opencv_dart.dart' as cv;
+import 'package:opencv_dart/opencv_dart.dart' as Interpolation;
 
 /// A utility class for stitching panoramas in an isolate.
 class PanoramaIsolate {
@@ -24,14 +26,14 @@ class PanoramaIsolate {
       final double scaleFactor = params[kScaleFactor] as double? ?? 0.3;
       final int jpegQuality = params[kJpegQuality] as int? ?? 80;
 
-      List<Mat> images = [];
+      List<cv.Mat> images = [];
       for (String path in imagePaths) {
-        Mat img = imread(path);
+        cv.Mat img = cv.imread(path);
         if (!img.isEmpty) {
           if (scaleFactor < 1.0) {
             int newWidth = (img.cols * scaleFactor).round();
             int newHeight = (img.rows * scaleFactor).round();
-            Mat resized = resize(
+            cv.Mat resized = cv.resize(
               img,
               (newWidth, newHeight),
               interpolation: Interpolation.INTER_LINEAR,
@@ -56,16 +58,17 @@ class PanoramaIsolate {
       }
 
       // Stitch all images together in one operation
-      Stitcher stitcher = Stitcher.create(mode: StitcherMode.PANORAMA);
-      final (status, dst) = stitcher.stitch(images.cvd);
+      final stitcher = cv.Stitcher.create(mode: cv.StitcherMode.PANORAMA);
+      final (status, dst) = stitcher.stitch(cv.VecMat.fromList(images));
 
       void disposeDst() {
         dst.dispose();
       }
 
-      if (status != StitcherStatus.OK) {
+      if (status != cv.StitcherStatus.OK) {
         disposeImages();
         disposeDst();
+        stitcher.dispose();
         return {kSuccess: false, kError: 'Stitching failed with status: $status'};
       }
 
@@ -73,6 +76,7 @@ class PanoramaIsolate {
       
       disposeImages();
       disposeDst();
+      stitcher.dispose();
       
       return result;
     } catch (e) {
@@ -81,7 +85,7 @@ class PanoramaIsolate {
   }
 
   static Map<String, dynamic> _saveOrEncodeResult(
-    Mat image,
+    cv.Mat image,
     String returnType,
     String filePath,
     int jpegQuality,
@@ -94,8 +98,8 @@ class PanoramaIsolate {
       final timestamp = DateTime.now().millisecondsSinceEpoch;
       final saveFilePath = '$filePath/spherical_panorama_$timestamp.jpeg';
 
-      final params = VecI32.fromList([IMWRITE_JPEG_QUALITY, jpegQuality]);
-      final saveStatus = imwrite(saveFilePath, image, params: params);
+      final params = cv.VecI32.fromList([cv.IMWRITE_JPEG_QUALITY, jpegQuality]);
+      final saveStatus = cv.imwrite(saveFilePath, image, params: params);
       params.dispose();
 
       if (!saveStatus) {
@@ -105,8 +109,8 @@ class PanoramaIsolate {
     }
 
     // Encode to bytes
-    final encodeParams = VecI32.fromList([IMWRITE_JPEG_QUALITY, jpegQuality]);
-    final (encodeStatus, bytes) = imencode('.jpeg', image, params: encodeParams);
+    final encodeParams = cv.VecI32.fromList([cv.IMWRITE_JPEG_QUALITY, jpegQuality]);
+    final (encodeStatus, bytes) = cv.imencode('.jpeg', image, params: encodeParams);
     encodeParams.dispose();
 
     if (!encodeStatus) {
